@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini Subway Surfers 3 Lajur</title>
+    <style>
+        body {
+            margin: 0;
+            background: #222;
+            color: white;
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+        }
+        canvas {
+            background: #87CEEB;
+            box-shadow: 0 0 20px rgba(0,0,0,0.8);
+            border-radius: 8px;
+        }
+        .info {
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        h2 { margin: 0 0 5px 0; font-size: 20px; }
+        p { margin: 0; font-size: 14px; color: #ccc; }
+    </style>
+</head>
+<body>
+
+    <div class="info">
+        <h2>Mini Subway Surfers</h2>
+        <p>Gunakan tombol Panah <b>Kiri</b> / <b>Kanan</b> untuk pindah jalur, <b>Atas</b> untuk Lompat!</p>
+    </div>
+
+    <canvas id="gameCanvas" width="400" height="600"></canvas>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        // Konfigurasi Lajur (3 Lajur: Kiri, Tengah, Kanan)
+        const lanes = [80, 200, 320]; 
+        let currentLane = 1; // Mulai di tengah
+
+        // Karakter Pemain
+        let player = {
+            width: 40,
+            height: 60,
+            y: 480,
+            jumpForce: 12,
+            yVelocity: 0,
+            isJumping: false
+        };
+
+        let obstacles = [];
+        let score = 0;
+        let gameSpeed = 5;
+        let isGameOver = false;
+        let frameCount = 0;
+
+        // Kontrol Keyboard
+        document.addEventListener("keydown", (e) => {
+            if (isGameOver) {
+                if (e.code === "Space") resetGame();
+                return;
+            }
+
+            if (e.code === "ArrowLeft" && currentLane > 0) {
+                currentLane--;
+            } else if (e.code === "ArrowRight" && currentLane < 2) {
+                currentLane++;
+            } else if (e.code === "ArrowUp" && !player.isJumping) {
+                player.yVelocity = -player.jumpForce;
+                player.isJumping = true;
+            }
+        });
+
+        // Buat Rintangan Baru
+        function spawnObstacle() {
+            let lane = Math.floor(Math.random() * 3);
+            obstacles.push({
+                lane: lane,
+                x: lanes[lane] - 25,
+                y: -60,
+                width: 50,
+                height: 50,
+                color: "#FF4500"
+            });
+        }
+
+        // Reset Game
+        function resetGame() {
+            obstacles = [];
+            score = 0;
+            gameSpeed = 5;
+            currentLane = 1;
+            isGameOver = false;
+            frameCount = 0;
+            player.yVelocity = 0;
+            player.isJumping = false;
+            loop();
+        }
+
+        // Loop Utama Game
+        function update() {
+            if (isGameOver) return;
+
+            frameCount++;
+            score += Math.floor(gameSpeed / 2);
+
+            // Tingkatkan kecepatan bertahap
+            if (frameCount % 300 === 0) {
+                gameSpeed += 1;
+            }
+
+            // Spawn rintangan berkala
+            if (frameCount % 90 === 0) {
+                spawnObstacle();
+            }
+
+            // Logika Lompat
+            player.y += player.yVelocity;
+            player.yVelocity += 0.6; // Gravitasi
+
+            // Batas tanah
+            if (player.y >= 480) {
+                player.y = 480;
+                player.isJumping = false;
+                player.yVelocity = 0;
+            }
+
+            // Update posisi rintangan
+            for (let i = obstacles.length - 1; i >= 0; i--) {
+                obstacles[i].y += gameSpeed;
+
+                // Deteksi Tabrakan (Hanya jika di lajur yang sama dan tidak sedang melompat tinggi)
+                let targetX = lanes[obstacles[i].lane] - player.width / 2;
+                if (
+                    obstacles[i].lane === currentLane &&
+                    player.y + player.height > obstacles[i].y &&
+                    player.y < obstacles[i].y + obstacles[i].height &&
+                    player.x < targetX + player.width &&
+                    player.x + obstacles[i].width > targetX
+                ) {
+                    isGameOver = true;
+                }
+
+                // Hapus rintangan yang sudah lewat layar
+                if (obstacles[i].y > canvas.height) {
+                    obstacles.splice(i, 1);
+                }
+            }
+        }
+
+        // Render / Menggambar ke Canvas
+        function draw() {
+            // Background Langit & Rel/Jalan
+            ctx.fillStyle = "#87CEEB";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Gambar Jalan (3 Lajur)
+            ctx.fillStyle = "#555";
+            ctx.fillRect(40, 0, 320, canvas.height);
+
+            // Garis Pembatas Lajur (Efek Bergerak)
+            ctx.strokeStyle = "#FFF";
+            ctx.lineWidth = 4;
+            ctx.setLineDash([20, 20]);
+            ctx.lineDashOffset = -frameCount * gameSpeed;
+            
+            ctx.beginPath();
+            ctx.moveTo(140, 0); ctx.lineTo(140, canvas.height);
+            ctx.moveTo(260, 0); ctx.lineTo(260, canvas.height);
+            ctx.stroke();
+            ctx.setLineDash([]); // Reset line dash
+
+            // Gambar Karakter (Pemain)
+            let targetX = lanes[currentLane] - player.width / 2;
+            ctx.fillStyle = "#00FF7F";
+            ctx.fillRect(targetX, player.y, player.width, player.height);
+
+            // Gambar Rintangan (Kereta/Halangan)
+            for (let obs of obstacles) {
+                ctx.fillStyle = obs.color;
+                ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+            }
+
+            // Tampilkan Skor
+            ctx.fillStyle = "white";
+            ctx.font = "bold 18px Arial";
+            ctx.fillText("Skor: " + score, 20, 30);
+
+            // Layar Game Over
+            if (isGameOver) {
+                ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.fillStyle = "white";
+                ctx.font = "bold 30px Arial";
+                ctx.textAlign = "center";
+                ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 20);
+                
+                ctx.font = "16px Arial";
+                ctx.fillText("Tekan SPASI untuk Main Lagi", canvas.width / 2, canvas.height / 2 + 20);
+                ctx.textAlign = "left"; // Reset alignment
+            }
+        }
+
+        function loop() {
+            update();
+            draw();
+            if (!isGameOver) {
+                requestAnimationFrame(loop);
+            }
+        }
+
+        // Mulai Game
+        loop();
+    </script>
+</body>
+</html>
